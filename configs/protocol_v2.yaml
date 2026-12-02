@@ -1,0 +1,74 @@
+# ============================================================
+# Protocol v2: the DE/ODE plan of December 2026 (see src/evoxfs/protocol.py).
+# v1 settings (base.yaml) are untouched so the October 2026 runs stay reproducible.
+# ============================================================
+
+# --- datasets: low-dimensional first; high-dimensional biomedical sets are added later
+datasets_low: [wine]       # Ayda (2026-12-02): run the new protocol on Wine only for now
+all_low_dim: [wine, breast_cancer, Sonar, Heart, Zoo, Parkinsons, Dermatology, Ionosphere,
+               LungCancer, Movement-libras, Musk1, Arrhythmia, LSVT, SCADI]
+raw_dir: data/uci          # UCI files are downloaded here on first use (git-ignored)
+
+# --- split + seeds
+test_size: 0.30            # same as the MI-MPODE paper (70/30)
+split_seed: 42             # ONE fixed stratified split per dataset
+n_runs: 30                 # run r uses seed r (model / optimiser randomness)
+
+# --- stage 1: tuning on the TRAIN part only
+models: [XGBoost, LightGBM, CatBoost]
+tuning:
+  cv_folds: 5
+  n_trials: 30             # Optuna TPE trials per model and dataset (+ the library default)
+fixed_params: {XGBoost: {}, LightGBM: {subsample_freq: 1}, CatBoost: {}}
+search_spaces:             # [type, low, high, log_scale] — same ranges as base.yaml
+  XGBoost:
+    n_estimators: [int, 50, 500, false]
+    max_depth: [int, 2, 8, false]
+    learning_rate: [float, 0.01, 0.3, true]
+    subsample: [float, 0.5, 1.0, false]
+    colsample_bytree: [float, 0.5, 1.0, false]
+    reg_lambda: [float, 0.001, 10.0, true]
+    min_child_weight: [float, 1.0, 10.0, false]
+  LightGBM:
+    n_estimators: [int, 50, 500, false]
+    max_depth: [int, 2, 8, false]
+    num_leaves: [int, 4, 64, false]
+    learning_rate: [float, 0.01, 0.3, true]
+    subsample: [float, 0.5, 1.0, false]
+    colsample_bytree: [float, 0.5, 1.0, false]
+    reg_lambda: [float, 0.001, 10.0, true]
+    min_child_samples: [int, 2, 30, false]
+  CatBoost:
+    iterations: [int, 50, 500, false]
+    depth: [int, 2, 8, false]
+    learning_rate: [float, 0.01, 0.3, true]
+    l2_leaf_reg: [float, 1.0, 10.0, false]
+
+# --- stages 2-4: optimiser (same for every strategy)
+pop_size: 20
+max_evals: 1000            # fitness evaluations per run, opposite solutions included
+threshold: 0.5
+F_fixed: 0.5
+CR_fixed: 0.9
+jump_rate: 0.3             # ODE generation jumping (stage 4)
+F_low: 0.1                 # only used by the adaptive variant (conference paper)
+F_up: 0.9
+degenerate_tau: 0.1
+fitness_cv_folds: 5        # fitness = mean CV Macro-F1 on the TRAIN part
+shap_top_ratio: 0.30       # SHAP-guided: top 30% features start with genes in [0.5, 1]
+
+# --- stage 2: initialisation strategies (fractions of pop_size)
+init_strategies:
+  I1: {random: 1.0}
+  I2: {random: 0.5, opp_random: 0.5}
+  I3: {random: 0.7, shap: 0.3}
+  I4: {random: 0.5, opp_random: 0.2, shap: 0.3}
+  I5: {random: 0.5, opp_random: 0.1, shap: 0.3, opp_shap: 0.1}
+
+# --- stage 3: fitness functions. Common terms keep the SAME weight in every function
+# (not renormalised), so the effect of each added term can be read directly.
+fitness_functions:
+  F1: {error: 0.9, size: 0.1}
+  F2: {error: 0.9, size: 0.1, shap_loss: 0.1}
+  F3: {error: 0.9, size: 0.1, shap_loss: 0.1, redundancy: 0.1}
+stage2_fitness: F1         # stage 2 uses F1 (plan: error + number of selected features)

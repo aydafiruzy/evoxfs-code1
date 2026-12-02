@@ -1,0 +1,4 @@
+Dataset,Model,Chosen option,Tuning time (s),params
+wine,CatBoost,Default,63.94203820100006,{}
+wine,XGBoost,Optuna,6.290103305000002,"{""n_estimators"": 419, ""max_depth"": 7, ""learning_rate"": 0.29546966762296556, ""subsample"": 0.6351733493920229, ""colsample_bytree"": 0.8128030416765205, ""reg_lambda"": 3.408443182857889, ""min_child_weight"": 3.824251721533021}"
+wine,LightGBM,Optuna,2.579918056999986,"{""subsample_freq"": 1, ""n_estimators"": 218, ""max_depth"": 8, ""num_leaves"": 48, ""learning_rate"": 0.07661100707771368, ""subsample"": 0.5780093202212182, ""colsample_bytree"": 0.5779972601681014, ""reg_lambda"": 0.0017073967431528124, ""min_child_samples"": 27}"

@@ -13,3 +13,4 @@ results/*_convergence_curves.csv
 
 # CatBoost training logs
 catboost_info/
+data/uci

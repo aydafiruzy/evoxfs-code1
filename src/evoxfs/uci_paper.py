@@ -44,6 +44,9 @@ UCI_IDS = {  # name -> (UCI id, slug)
     "LSVT": (282, "lsvt+voice+rehabilitation"),
     "SCADI": (446, "scadi"),
 }
+EXTRA_UCI_IDS = {  # other UCI sets used in EvoX-FS (not in the MI-MPODE paper)
+    "Sonar": (151, "connectionist+bench+sonar+mines+vs+rocks"),
+}
 PAPER_TABLE1 = {  # name -> (instances, features, classes) as printed in the paper
     "Heart": (303, 13, 5), "Zoo": (101, 16, 7), "Parkinsons": (195, 22, 2),
     "Dermatology": (366, 34, 6), "Ionosphere": (351, 34, 2), "LungCancer": (32, 56, 3),
@@ -52,9 +55,11 @@ PAPER_TABLE1 = {  # name -> (instances, features, classes) as printed in the pap
 }
 
 
-def download_all(raw_dir: str) -> None:
-    """Download and unpack every dataset zip from the UCI archive."""
-    for name, (uid, slug) in UCI_IDS.items():
+def download_all(raw_dir: str, names=None) -> None:
+    """Download and unpack the dataset zips from the UCI archive (default: the 11 paper sets)."""
+    ids = {**UCI_IDS, **EXTRA_UCI_IDS}
+    for name in (names or UCI_IDS):
+        uid, slug = ids[name]
         target = os.path.join(raw_dir, str(uid))
         if os.path.isdir(target) and os.listdir(target):
             continue
@@ -63,11 +68,11 @@ def download_all(raw_dir: str) -> None:
         with urllib.request.urlopen(url) as r:
             zipfile.ZipFile(io.BytesIO(r.read())).extractall(target)
     musk = os.path.join(raw_dir, "74", "clean1.data")
-    if not os.path.exists(musk):  # Unix .Z compressed
+    if os.path.exists(musk + ".Z") and not os.path.exists(musk):  # Unix .Z compressed
         with open(musk, "wb") as out:
             subprocess.run(["gzip", "-dc", musk + ".Z"], stdout=out, check=True)
     scadi = os.path.join(raw_dir, "446", "SCADI-Dataset", "SCADI.csv")
-    if not os.path.exists(scadi):  # needs `unar` (apt-get install unar)
+    if os.path.exists(os.path.join(raw_dir, "446", "SCADI-Dataset.rar")) and not os.path.exists(scadi):  # needs `unar` (apt-get install unar)
         subprocess.run(["unar", "-q", "-f", "-o", os.path.join(raw_dir, "446"),
                         os.path.join(raw_dir, "446", "SCADI-Dataset.rar")], check=True)
 
@@ -119,4 +124,7 @@ def load_uci(name: str, raw_dir: str) -> tuple[np.ndarray, np.ndarray]:
     if name == "SCADI":
         df = pd.read_csv(p("446", "SCADI-Dataset", "SCADI.csv"))
         return df.drop(columns="Classes").to_numpy(float), _labels(df["Classes"])
+    if name == "Sonar":
+        df = pd.read_csv(p("151", "sonar.all-data"), header=None)
+        return df.iloc[:, :-1].to_numpy(float), _labels(df.iloc[:, -1])
     raise ValueError(f"Unknown dataset: {name}")
