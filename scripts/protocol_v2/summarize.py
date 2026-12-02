@@ -17,7 +17,8 @@ from scipy.stats import friedmanchisquare, wilcoxon
 
 STAGES = [("init", "Init", "Aşama 2: başlatma stratejileri (I1–I5), uygunluk F1, DE"),
           ("fitness", "Fitness function", "Aşama 3: uygunluk fonksiyonları (F1–F3)"),
-          ("deode", "Optimizer", "Aşama 4: DE ve ODE")]
+          ("deode", "Optimizer", "Aşama 4: DE ve ODE"),
+          ("deode_F2", "Optimizer", "Aşama 4b: DE ve ODE, uygunluk F2 ile (ek deney)")]
 
 
 def ms(s, d=4):
@@ -78,14 +79,16 @@ def stage1(root, md):
 
 def stage_block(root, key, col, title, md, figs):
     d = os.path.join(root, f"stage_{key}")
-    path = os.path.join(d, f"stage_{key}_runs.csv")
+    stage = key.split("_")[0]                 # stage_deode_F2 holds stage_deode_* files
+    path = os.path.join(d, f"stage_{stage}_runs.csv")
     if not os.path.exists(path):
         md.append(f"## {title}\n\nHenüz çalıştırılmadı.\n")
         return
     df = pd.read_csv(path)
-    hist = pd.read_pickle(os.path.join(d, f"stage_{key}_histories.pkl"))
-    hmap = {(h["Dataset"], h[col if col != "Fitness function" else "Fitness function"], h["Run"]): h for h in hist}
-    fixed = {"init": "uygunluk " + df["Fitness function"].iloc[0],
+    hist = pd.read_pickle(os.path.join(d, f"stage_{stage}_histories.pkl"))
+    hmap = {(h["Dataset"], h[col], h["Run"]): h for h in hist}
+    fixed = {"deode_F2": f"başlatma {df['Init'].iloc[0]}, uygunluk {df['Fitness function'].iloc[0]}",
+             "init": "uygunluk " + df["Fitness function"].iloc[0],
              "fitness": "başlatma " + df["Init"].iloc[0],
              "deode": f"başlatma {df['Init'].iloc[0]}, uygunluk {df['Fitness function'].iloc[0]}"}[key]
     md += [f"## {title}\n", f"Sabit: sınıflandırıcı {df['Model'].iloc[0]} (Aşama 1), {fixed}, NP=20, 1000 değerlendirme, 30 koşu.\n",
@@ -150,6 +153,13 @@ def main():
     stage1(root, md)
     for key, col, title in STAGES:
         stage_block(root, key, col, title, md, figs)
+    md += ["## Notlar\n",
+           "- Varyant seçimi (pick_best.py) yalnızca eğitim tarafındaki ortalama CV Macro-F1 ile yapılıyor. "
+           "Aşama 3'te bu kural F1'i kayırır: F2 ve F3 hata dışında başka terimler de optimize ettiği için "
+           "eğitim CV Macro-F1'leri doğal olarak daha düşük. Uygunluk fonksiyonları arasında seçim için "
+           "eğitim kümesinden ayrılmış bir doğrulama kümesi (iç hold-out) kullanılması önerilir.",
+           "- Wine kolay bir veri kümesi: tüm öznitelikleri kullanan sınıflandırıcılar test Macro-F1 ≈ 0.98–1.00 "
+           "veriyor. Farkları görmek için daha zor ve yüksek boyutlu veri kümeleri gerekli.\n"]
     open(os.path.join(root, "summary.md"), "w", encoding="utf-8").write("\n".join(md) + "\n")
     print("\n".join(md))
 
