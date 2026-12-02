@@ -54,15 +54,19 @@ def opposition_jump(population, fitness, F, CR, fitness_fn):
             int((keep >= len(population)).sum()))
 
 
-def switchable_de(ctx: Context, fitness_fn, init: str, obl: bool, adaptive: bool, pop_size: int, seed: int):
+def switchable_de(ctx: Context, fitness_fn, init: str, obl: bool, adaptive: bool, pop_size: int, seed: int,
+                  population=None):
+    """population: optional start population (pop_size x n); if given, `init` is ignored."""
     cfg = ctx.cfg
     rng = np.random.default_rng(seed)
     fitness_fn = CountingFitness(fitness_fn)
     start = time.perf_counter()
     budget, n = cfg["max_evals"], ctx.n_features
 
-    population = make_population(ctx, init, pop_size, rng)
+    population = (make_population(ctx, init, pop_size, rng) if population is None
+                  else np.array(population, dtype=float))
     fitness = np.array([fitness_fn(v)[0] for v in population])
+    init_fitness = fitness.copy()
     if adaptive:
         # NOTE: F = F_low + rand * F_up lies in [0.1, 1.0] (jDE convention)
         F = cfg["F_low"] + rng.random(pop_size) * cfg["F_up"]
@@ -104,4 +108,5 @@ def switchable_de(ctx: Context, fitness_fn, init: str, obl: bool, adaptive: bool
     return {"mask": population[best] >= cfg["threshold"], "fitness": float(fitness[best]),
             "details": fitness_fn.fn(population[best])[1], "n_evals": fitness_fn.n_evals,
             "generations": generations, "obl_kept": obl_kept, "history": history,
+            "init_fitness": init_fitness,
             "search_time": time.perf_counter() - start}

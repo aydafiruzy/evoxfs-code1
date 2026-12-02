@@ -10,3 +10,5 @@ scipy
 matplotlib
 joblib
 pyyaml
+optuna
+openpyxl
